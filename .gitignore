@@ -5,3 +5,9 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+*.log
+*.log.err
+server*.log
+cloudflared*.log*
+drission_user_data/
+node_modules/

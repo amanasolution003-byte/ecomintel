@@ -1,6 +1,9 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
+gunicorn==26.0.0
 sqlalchemy==2.0.36
 pydantic==2.10.4
 jinja2==3.1.4
 python-multipart==0.0.20
+DrissionPage>=4.1.0
+openpyxl==3.1.5

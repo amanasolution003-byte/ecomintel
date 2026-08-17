@@ -104,15 +104,18 @@ class SimulationResult:
     variable_costs_total: float
     roi_pct: float
     status: str
+    recommended_price: float = 0.0
+    breakeven_qty: float = 0.0
     lines: List[Dict] = field(default_factory=list)
 
 
-def run_simulation(input_data: SimulationInput) -> SimulationResult:
+def run_simulation(input_data: SimulationInput, target_margin_pct: float = 30.0) -> SimulationResult:
     price = input_data.selling_price
     qty = input_data.quantity
 
     variable_unit_costs = 0.0
     percent_costs = 0.0
+    percent_pct_total = 0.0
     fixed_global_costs = 0.0
     lines = []
 
@@ -120,6 +123,7 @@ def run_simulation(input_data: SimulationInput) -> SimulationResult:
         if c.cost_type == "percent":
             amount = price * c.value / 100.0
             percent_costs += amount
+            percent_pct_total += c.value
             lines.append({"label": c.label, "amount": round(amount, 2), "is_percent": True})
         elif c.nature == "fixed":
             fixed_global_costs += c.value
@@ -142,6 +146,19 @@ def run_simulation(input_data: SimulationInput) -> SimulationResult:
     breakeven_price = unit_cost_without_percent / (1 - percent_costs / price) if price > 0 else 0.0
     if price == 0:
         breakeven_price = 0.0
+
+    # Prix conseillé : prix unitaire pour atteindre la marge cible (ex: 30%)
+    # P - (varUnit + P * %total/100 + fixedPerUnit) = cible * P
+    # P * (1 - %total/100 - cible) = varUnit + fixedPerUnit
+    pct_fraction = percent_pct_total / 100.0
+    denom = 1.0 - pct_fraction - target_margin_pct / 100.0
+    recommended_price = (unit_cost_without_percent / denom) if denom > 0 else 0.0
+
+    # Point mort : quantité à vendre pour couvrir les frais globaux fixes
+    margin_per_unit = price - per_unit_cost
+    breakeven_qty = 0.0
+    if margin_per_unit > 0 and fixed_global_costs > 0:
+        breakeven_qty = fixed_global_costs / margin_per_unit
 
     roi_pct = (total_profit / total_cost * 100.0) if total_cost > 0 else 0.0
 
@@ -166,6 +183,8 @@ def run_simulation(input_data: SimulationInput) -> SimulationResult:
         variable_costs_total=round(variable_unit_costs + percent_costs, 2),
         roi_pct=round(roi_pct, 2),
         status=status,
+        recommended_price=round(recommended_price, 2) if recommended_price > 0 else 0.0,
+        breakeven_qty=round(breakeven_qty, 1) if breakeven_qty > 0 else 0.0,
         lines=lines,
     )
 

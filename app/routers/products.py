@@ -3,16 +3,17 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+import os
 import json
 
-from ..database import get_db
+from ..database import get_db, BASE_DIR
 from ..models import Product, Simulation, CostField, PLATFORMS
 from ..services.simulation import (
     run_simulation, template_costs, SimulationInput, CostLine,
 )
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
+templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "app", "templates"))
 
 
 @router.get("/", response_class=HTMLResponse)

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Sourcing &amp; Winning Products — eComIntel{% endblock %}
+{% block content %}
+<h1 class="mb-4 d-flex justify-content-between align-items-center">
+    Sourcing &amp; Winning Products
+    <a href="/sourcing/export/all" class="btn btn-outline-success btn-sm">⬇ Exporter les pistes (Excel)</a>
+</h1>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card stat-card">
+            <div class="card-header bg-white fw-bold">Recherche sur 1688</div>
+            <div class="card-body">
+                <form method="post" action="/sourcing/search">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Mot-clé *</label>
+                            <input type="text" name="keyword" class="form-control" required placeholder="ex: 挂脖风扇 (neck fan)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Plateforme cible</label>
+                            <select name="platform" class="form-select">
+                                {% for p in ['amazon','shopify','etsy','tiktok','ebay','walmart'] %}
+                                <option value="{{ p }}" {% if p == 'amazon' %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Région fournisseur (optionnel)</label>
+                            <input type="text" name="location_filter" class="form-control" placeholder="ex: 广东, 义乌">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Nombre de résultats</label>
+                            <input type="number" name="max_results" class="form-control" value="20" min="1" max="50">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="only_factory" id="only-factory" value="true">
+                                <label class="form-check-label" for="only-factory">Usines &amp; producteurs uniquement</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex align-items-center gap-2">
+                        <button class="btn btn-primary">Lancer la recherche</button>
+                        <small class="text-muted">
+                            Un navigateur s'ouvrira pour scanner 1688 (délai ~10s).
+                        </small>
+                    </div>
+                    <div class="alert alert-info mt-3 mb-0 py-2 small">
+                        🔒 Si 1688 bloque avec un <strong>captcha</strong>, cliquez sur
+                        <strong>Débloquer 1688</strong> ci-dessous, passez le captcha dans la fenêtre, puis relancez.
+                    </div>
+                    <div class="mt-2">
+                        <form action="/sourcing/auth" method="post" class="d-inline" onsubmit="return confirm('Une fenêtre navigateur va s\\\'ouvrir pendant 60 s pour passer le captcha. C\\\'est normal.')">
+                            <button class="btn btn-sm btn-outline-info">🔓 Débloquer 1688 (anti-bot)</button>
+                        </form>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card stat-card mt-4">
+            <div class="card-header bg-white fw-bold">Importer un lien 1688</div>
+            <div class="card-body">
+                <form method="post" action="/sourcing/import_url">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">URL du produit 1688</label>
+                            <input type="text" name="url" class="form-control" required placeholder="https://detail.1688.com/offer/...html">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Plateforme cible</label>
+                            <select name="platform" class="form-select">
+                                {% for p in ['amazon','shopify','etsy','tiktok','ebay','walmart'] %}
+                                <option value="{{ p }}">{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-primary mt-3">Analyser ce produit</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card stat-card">
+            <div class="card-header bg-white fw-bold">Dernières pistes</div>
+            <div class="card-body p-0">
+                {% if ideas %}
+                <ul class="list-group list-group-flush" style="max-height:420px; overflow-y:auto;">
+                    {% for i in ideas[:30] %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div class="text-truncate">
+                            <a href="/sourcing/{{ i.id }}"><strong>{{ i.title[:50] }}</strong></a>
+                            <br>
+                            <small class="text-muted">
+                                {{ i.source_price }} {{ i.currency }} ·
+                                {{ i.supplier_name or '—' }}
+                                {% if i.is_factory %}<span class="badge bg-success">usine</span>{% endif %}
+                            </small>
+                        </div>
+                        {% if i.winning_score is not none %}
+                        <span class="status-badge status-{% if i.verdict == 'excellent' or i.verdict == 'fort' %}healthy{% elif i.verdict == 'modere' %}warning{% else %}danger{% endif %} ms-2">{{ i.winning_score }}</span>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0">Aucune piste sourcée pour l'instant.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

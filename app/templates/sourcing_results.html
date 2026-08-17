@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Résultats sourcing — eComIntel{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="mb-1">Résultats pour « {{ keyword }} »</h1>
+        <p class="text-muted mb-0">{{ items|length }} offre(s) comparées (triées par prix le plus bas).</p>
+    </div>
+    <div class="d-flex gap-2">
+    <a href="/sourcing/batch/{{ batch_id }}/export" class="btn btn-sm btn-outline-success">⬇ Exporter comparatif (Excel)</a>
+    <a href="/sourcing" class="btn btn-outline-secondary">Nouvelle recherche</a>
+</div>
+</div>
+
+<div class="card stat-card">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width:8%">Prix (USD)</th>
+                    <th style="width:45%">Produit</th>
+                    <th>Fournisseur</th>
+                    <th>Usine</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                <tr>
+                    <td><strong>{{ "%.2f"|format(it.price_usd) }} $</strong><br><small class="text-muted">{{ it.idea.source_price }} {{ it.idea.currency }}</small></td>
+                    <td>
+                        <a href="/sourcing/{{ it.idea.id }}"><strong>{{ it.idea.title }}</strong></a>
+                        {% if it.idea.keyword %}<br><small class="text-muted">via « {{ it.idea.keyword }} »</small>{% endif %}
+                    </td>
+                    <td>{{ it.idea.supplier_name or '—' }}</td>
+                    <td>
+                        {% if it.idea.is_factory %}
+                        <span class="badge bg-success">usine</span>
+                        {% else %}
+                        <span class="badge bg-secondary">revendeur</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="/sourcing/{{ it.idea.id }}" class="btn btn-sm btn-outline-primary">Analyser</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

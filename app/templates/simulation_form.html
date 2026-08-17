@@ -92,6 +92,12 @@
                 <div class="col-3"><small class="text-muted">Profit total</small><div id="r-total-profit">—</div></div>
                 <div class="col-3"><small class="text-muted">Seuil de rentabilité</small><div id="r-breakeven">—</div></div>
             </div>
+            <hr>
+            <div class="row text-center" id="result-advice">
+                <div class="col-4"><small class="text-muted">💡 Prix conseillé (marge 30%)</small><div id="r-recommended" class="fw-bold">—</div></div>
+                <div class="col-4"><small class="text-muted">Point mort (quantité)</small><div id="r-pointmort">—</div></div>
+                <div class="col-4"><small class="text-muted">Statut</small><div id="r-status" class="fw-bold">—</div></div>
+            </div>
         </div>
     </div>
 
@@ -174,9 +180,9 @@ function recompute() {
     const qty = parseFloat(document.getElementById("quantity").value) || 1;
     const costs = collectCosts();
 
-    let varUnit = 0, percentCost = 0, fixedGlobal = 0;
+    let varUnit = 0, percentCost = 0, fixedGlobal = 0, pctTotal = 0;
     for (const c of costs) {
-        if (c.cost_type === "percent") percentCost += price * c.value / 100;
+        if (c.cost_type === "percent") { percentCost += price * c.value / 100; pctTotal += c.value; }
         else if (c.nature === "fixed") fixedGlobal += c.value;
         else varUnit += c.value;
     }
@@ -201,6 +207,27 @@ function recompute() {
     tp.textContent = profit.toFixed(2) + " " + currency;
     tp.className = profit >= 0 ? "text-success fw-bold" : "text-danger fw-bold";
     document.getElementById("r-breakeven").textContent = breakeven.toFixed(2) + " " + currency;
+
+    // Prix conseillé pour atteindre une marge nette de 30% (compte tenu des coûts %)
+    const targetMargin = 0.30;
+    const pctFraction = pctTotal / 100;
+    const denom = 1 - pctFraction - targetMargin;
+    const recommended = denom > 0 ? unitCostNoPercent / denom : 0;
+    const rec = document.getElementById("r-recommended");
+    rec.textContent = recommended > 0 ? recommended.toFixed(2) + " " + currency : "—";
+
+    // Point mort : quantité nécessaire pour absorber les coûts globaux fixes
+    const margeUnitaire = price - unitCost;
+    const gflabel = costs.filter(c => c.cost_type === "fixed" && c.nature === "fixed").reduce((s, c) => s + c.value, 0);
+    const pointmort = margeUnitaire > 0 ? Math.ceil(gflabel / margeUnitaire) : Infinity;
+    const pm = document.getElementById("r-pointmort");
+    pm.textContent = isFinite(pointmort) ? pointmort + " unités" : "—";
+
+    const st = document.getElementById("r-status");
+    if (margin > 20) { st.textContent = "✅ Sain"; st.className = "fw-bold text-success"; }
+    else if (margin >= 5) { st.textContent = "⚠️ À surveiller"; st.className = "fw-bold text-warning"; }
+    else if (margin >= 0) { st.textContent = "🔴 Risqué"; st.className = "fw-bold text-danger"; }
+    else { st.textContent = "💀 Perte"; st.className = "fw-bold text-dark"; }
 }
 
 ["selling-price", "quantity"].forEach(id => {

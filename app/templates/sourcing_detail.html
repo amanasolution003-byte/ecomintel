@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ idea.title[:60] }} — eComIntel{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h1 class="mb-1">{{ idea.title }}</h1>
+        <p class="text-muted mb-0">
+            {{ idea.source }}{% if idea.source_url %} · <a href="{{ idea.source_url }}" target="_blank" rel="noopener">{{ idea.source_url[:60] }}…</a>{% endif %}
+            {% if idea.keyword %}<span class="badge bg-light text-dark">{{ idea.keyword }}</span>{% endif %}
+            <span class="badge bg-secondary">{{ idea.platform_target }}</span>
+        </p>
+    </div>
+    <div class="text-end">
+        <form action="/sourcing/{{ idea.id }}/import" method="post" class="d-inline">
+            <button class="btn btn-success">+ Créer produit &amp; simuler</button>
+        </form>
+        <form action="/sourcing/{{ idea.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Supprimer cette piste ?')">
+            <button class="btn btn-sm btn-outline-danger">Suppr.</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white fw-bold">Score Winning Product</div>
+            <div class="card-body text-center">
+                <h1 class="display-4
+                    {% if analysis.verdict == 'excellent' %}text-success{% elif analysis.verdict == 'fort' %}text-primary{% elif analysis.verdict == 'modere' %}text-warning{% else %}text-danger{% endif %}">
+                    {{ analysis.score }}
+                </h1>
+                <span class="status-badge status-{% if analysis.verdict == 'excellent' or analysis.verdict == 'fort' %}healthy{% elif analysis.verdict == 'modere' %}warning{% else %}danger{% endif %}">
+                    {{ analysis.verdict|upper }}
+                </span>
+                <hr>
+                <div class="text-start small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">Marge potentielle</span><strong>{{ analysis.components.margin.points }}/40</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Effet de volume</span><strong>{{ analysis.components.volume.points }}/20</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Fournisseur</span><strong>{{ analysis.components.supplier.points }}/25</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Testabilité (MOQ)</span><strong>{{ analysis.components.moq.points }}/15</strong></div>
+                </div>
+                <hr>
+                <div class="text-start small">
+                    <div class="d-flex justify-content-between"><span class="text-muted">Marge nette simulée</span><strong>{{ analysis.simulation.margin_pct }}%</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">ROI</span><strong>{{ analysis.simulation.roi_pct }}%</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Profit / unité</span><strong>{{ "%.2f"|format(analysis.simulation.profit_per_unit_usd) }} $</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Seuil de rentabilité</span><strong>{{ "%.2f"|format(analysis.simulation.breakeven_usd) }} $</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white fw-bold">Ajuster l'analyse</div>
+            <div class="card-body">
+                <form method="post" action="/sourcing/{{ idea.id }}/analyze">
+                    <div class="mb-2">
+                        <label class="form-label">Plateforme cible</label>
+                        <select name="platform" class="form-select">
+                            {% for p in platforms %}
+                            <option value="{{ p }}" {% if idea.platform_target == p %}selected{% endif %}>{{ p }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Prix de vente estimé (USD)</label>
+                        <input type="number" step="0.01" name="selling_price" class="form-control" value="{{ idea.selling_price or analysis.parameters.selling_price_usd }}">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Quantité envisagée</label>
+                        <input type="number" step="1" name="qty" class="form-control" value="{{ idea.qty_assumed or 100 }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Shipping depuis Source → Dest (USD)</label>
+                        <input type="number" step="0.01" name="shipping_usd" class="form-control" value="{{ idea.shipping_est or analysis.parameters.shipping_usd }}">
+                    </div>
+                    <button class="btn btn-outline-primary w-100">Recalculer le score</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                <span>Palier de prix (source)</span>
+                <span class="text-muted small">{{ idea.source_price }} {{ idea.currency }} ~ {{ "%0.2f"|format(price_usd) }} $/unité</span>
+            </div>
+            <div class="card-body p-0">
+                {% if tiers %}
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr><th>Volume</th><th class="text-end">Prix unitaire</th><th class="text-end">≈ USD</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for t in tiers %}
+                        <tr>
+                            <td>{{ t.label }}</td>
+                            <td class="text-end">{{ "%.2f"|format(t.price) }}</td>
+                            <td class="text-end">{{ "%.2f"|format(t.price * fx_rate) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <p class="text-muted small px-3 py-2 mb-0">MOQ : {{ idea.moq or '—' }}</p>
+                {% else %}
+                <p class="text-muted p-3 mb-0">Pas encore de paliers. <a href="#" onclick="document.getElementById('refresh-form').submit(); return false;">Actualiser le détail</a> pour charger les paliers de prix.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                <span>Fournisseur</span>
+                <div>
+                    <form action="/sourcing/{{ idea.id }}/refresh" method="post" id="refresh-form" class="d-inline">
+                        <button class="btn btn-sm btn-outline-primary">Backoffice fabricant</button>
+                    </form>
+                    <form action="/sourcing/{{ idea.id }}/reviews" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-outline-secondary">Avis clients</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>{{ supplier.company or 'Nom inconnu' }}</strong></p>
+                        <p class="text-muted mb-1">
+                            {% if supplier.verified %}<span class="badge bg-success">usine vérifiée</span>{% else %}<span class="badge bg-secondary">non vérifié</span>{% endif %}
+                            {% if supplier.years %}<span class="badge bg-light text-dark">{{ supplier.years }} ans d'activité</span>{% endif %}
+                        </p>
+                        {% if supplier.repurchase %}<p class="mb-0 small text-muted">Taux de retour clients : <strong>{{ supplier.repurchase }}%</strong></p>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        {% if data.attrs %}
+                        <table class="table table-sm small mb-0">
+                            {% for k, v in data.attrs.items() %}
+                            <tr><td class="text-muted">{{ k }}</td><td class="text-end">{{ v }}</td></tr>
+                            {% endfor %}
+                        </table>
+                        {% else %}
+                        <p class="text-muted small mb-0">Attributs clés à charger via « Backoffice fabricant ».</p>
+                        {% endif %}
+                        {% if data.logistics %}<p class="small mt-2 mb-0 text-muted">📦 {{ data.logistics }}</p>{% endif %}
+                    </div>
+                </div>
+                {% if data.reviews %}
+                <hr>
+                <h6 class="fw-bold">Avis clients ({{ data.reviews|length }})</h6>
+                <ul class="small mb-0" style="max-height:200px; overflow-y:auto;">
+                    {% for r in data.reviews %}
+                    <li>{{ r }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="text-muted small mt-3">
+    💡 Prix convertis avec un taux indicatif USD (1 {{ idea.currency }} ≈ 0.14 $). Le calcul de marge réutilise les templates de coûts du
+    <a href="/sourcing">Module Simulation</a> ; puis un clic sur « Créer produit &amp; simuler » charge le produit dans le Module 2.
+</p>
+{% endblock %}

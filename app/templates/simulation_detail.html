@@ -12,6 +12,7 @@
     </div>
     <div>
         <a href="/simulations/new?product_id={{ simulation.product_id }}" class="btn btn-sm btn-outline-primary">Nouvelle simulation</a>
+        <a href="/simulations/{{ simulation.id }}/export" class="btn btn-sm btn-outline-success">⬇ Exporter Excel</a>
         <form action="/simulations/{{ simulation.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Supprimer cette simulation ?')">
             <button class="btn btn-sm btn-outline-danger">Supprimer</button>
         </form>
@@ -35,6 +36,12 @@
                     <div class="d-flex justify-content-between"><span class="text-muted">ROI</span><strong>{{ simulation.roi_pct }}%</strong></div>
                     <div class="d-flex justify-content-between"><span class="text-muted">Seuil de rentabilité</span><strong>{{ "%.2f"|format(simulation.breakeven_price) }} {{ simulation.currency }}</strong></div>
                     <div class="d-flex justify-content-between"><span class="text-muted">Marge nette</span><strong>{{ simulation.net_margin_pct }}%</strong></div>
+                    {% if simulation.recommended_price and simulation.recommended_price > 0 %}
+                    <div class="d-flex justify-content-between"><span class="text-muted">💡 Prix conseillé (marge 30%)</span><strong>{{ "%.2f"|format(simulation.recommended_price) }} {{ simulation.currency }}</strong></div>
+                    {% endif %}
+                    {% if simulation.breakeven_qty and simulation.breakeven_qty > 0 %}
+                    <div class="d-flex justify-content-between"><span class="text-muted">Point mort (quantité)</span><strong>{{ "%.0f"|format(simulation.breakeven_qty) }} unités</strong></div>
+                    {% endif %}
                 </div>
             </div>
         </div>

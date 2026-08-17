@@ -1,17 +1,20 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+import os
 import json
+from datetime import datetime
 
-from ..database import get_db
+from ..database import get_db, BASE_DIR
 from ..models import Product, Simulation, CostField, PLATFORMS
 from ..services.simulation import (
     run_simulation, template_costs, SimulationInput, CostLine,
 )
+from ..services.excel_export import export_simulation, export_simulations
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
+templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "app", "templates"))
 
 
 @router.get("/simulations/new", response_class=HTMLResponse)
@@ -74,6 +77,8 @@ def create_simulation(
         total_revenue=result.total_revenue,
         total_profit=result.total_profit,
         roi_pct=result.roi_pct,
+        recommended_price=result.recommended_price,
+        breakeven_qty=result.breakeven_qty,
         status=result.status,
     )
     db.add(sim)
@@ -100,6 +105,32 @@ def view_simulation(sim_id: int, request: Request, db: Session = Depends(get_db)
     return templates.TemplateResponse(
         "simulation_detail.html",
         {"request": request, "simulation": sim, "product": sim.product},
+    )
+
+
+@router.get("/simulations/{sim_id}/export")
+def export_simulation_xlsx(sim_id: int, db: Session = Depends(get_db)):
+    sim = db.get(Simulation, sim_id)
+    if not sim:
+        raise HTTPException(404, "Simulation introuvable")
+    buf = export_simulation(sim)
+    filename = f"simulation_{sim.id}_{sim.name[:30]}.xlsx".replace(" ", "_").replace("/", "_")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/simulations/export/all")
+def export_all_simulations_xlsx(db: Session = Depends(get_db)):
+    sims = db.query(Simulation).all()
+    buf = export_simulations(sims)
+    filename = f"ecomintel_simulations_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

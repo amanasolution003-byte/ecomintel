@@ -8,6 +8,45 @@ PLATFORMS = [
 ]
 
 
+class ProductIdea(Base):
+    """Produit sourcé (Module 1) avant intégration en tant que produit simulable."""
+    __tablename__ = "product_ideas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    batch_id = Column(String, index=True, nullable=True)
+    source = Column(String, default="1688")
+    title = Column(String, nullable=False)
+    source_url = Column(Text, nullable=True)
+    keyword = Column(String, nullable=True)
+    image_url = Column(Text, nullable=True)
+
+    # Prix source (devise d'origine, ex: CNY pour 1688)
+    source_price = Column(Float, nullable=True)
+    moq = Column(Float, nullable=True)
+    currency = Column(String, default="CNY")
+    price_tiers = Column(Text, nullable=True)          # JSON [{label, qty, price}]
+    shipping_est = Column(Float, nullable=True)        # estimation shipping vers destination (USD)
+
+    # Fournisseur
+    supplier_name = Column(String, nullable=True)
+    supplier_location = Column(String, nullable=True)
+    is_factory = Column(Boolean, default=False)
+    supplier_years = Column(String, nullable=True)
+    supplier_verified = Column(Boolean, default=False)
+    repurchase_rate = Column(String, nullable=True)
+
+    # Cible / analyse
+    platform_target = Column(String, default="amazon")
+    selling_price = Column(Float, nullable=True)       # prix de vente estimé (cible)
+    qty_assumed = Column(Float, default=100)
+    winning_score = Column(Float, nullable=True)
+    verdict = Column(String, nullable=True)
+    analysis = Column(Text, nullable=True)             # JSON détaillé du score
+    data = Column(Text, nullable=True)                 # JSON : avis, attrs, logistique
+    status = Column(String, default="new")             # new | analyzed | imported
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class Product(Base):
     __tablename__ = "products"
 
@@ -59,6 +98,8 @@ class Simulation(Base):
     total_revenue = Column(Float, default=0.0)
     total_profit = Column(Float, default=0.0)
     roi_pct = Column(Float, default=0.0)
+    recommended_price = Column(Float, default=0.0)
+    breakeven_qty = Column(Float, default=0.0)
     status = Column(String, default="healthy")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
