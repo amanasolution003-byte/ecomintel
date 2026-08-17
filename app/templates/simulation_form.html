@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle simulation — {{ product.name }}{% endblock %}
+{% block content %}
+<h1 class="mb-1">Simulation de rentabilité</h1>
+<p class="text-muted">Produit : <strong>{{ product.name }}</strong>
+    <span class="badge bg-secondary">{{ product.platform }}</span>
+    {% if product.category %}<span class="badge bg-light text-dark">{{ product.category }}</span>{% endif %}
+</p>
+
+<form method="post" action="/simulations" id="sim-form">
+    <input type="hidden" name="product_id" value="{{ product.id }}">
+    <input type="hidden" name="costs_json" id="costs-json">
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label class="form-label">Nom de la simulation</label>
+            <input type="text" name="name" class="form-control" required placeholder="ex: Test lot 100 pcs FBA">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Prix de vente unitaire *</label>
+            <input type="number" step="0.01" name="selling_price" id="selling-price" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Quantité (volume achat)</label>
+            <input type="number" step="1" min="1" name="quantity" id="quantity" class="form-control" value="1">
+        </div>
+    </div>
+
+    <div class="card stat-card mb-4">
+        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+            <span>Coûts &amp; charges</span>
+            <div>
+                <button type="button" class="btn btn-sm btn-outline-success me-2" onclick="addCostLine()">+ Ajouter un champ personnalisé</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addTemplateLine()">+ Ajouter depuis un modèle</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                Les champs sont pré-remplis selon la plateforme <strong>{{ product.platform }}</strong>.
+                <strong>Fixé</strong> = montant par unité · <strong>%</strong> = pourcentage du prix de vente ·
+                <strong>Global fixe</strong> = coût réparti sur la quantité (ex: abonnement mensuel).
+            </p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th style="width:35%">Libellé</th>
+                            <th style="width:20%">Type</th>
+                            <th style="width:20%">Valeur</th>
+                            <th style="width:20%">Nature</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="costs-body">
+                        {% for d in defaults %}
+                        <tr class="cost-row">
+                            <td><input class="form-control form-control-sm cost-label" value="{{ d.label }}"></td>
+                            <td>
+                                <select class="form-select form-select-sm cost-type">
+                                    <option value="fixed" {% if d.cost_type == 'fixed' %}selected{% endif %}>Fixé (montant)</option>
+                                    <option value="percent" {% if d.cost_type == 'percent' %}selected{% endif %}>% du prix</option>
+                                </select>
+                            </td>
+                            <td><input class="form-control form-control-sm cost-value" type="number" step="0.01" value="{{ d.value }}"></td>
+                            <td>
+                                <select class="form-select form-select-sm cost-nature">
+                                    <option value="variable" {% if d.nature == 'variable' %}selected{% endif %}>Par unité</option>
+                                    <option value="fixed" {% if d.nature == 'fixed' %}selected{% endif %}>Global fixe</option>
+                                </select>
+                            </td>
+                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger remove-cost">&times;</button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card stat-card mb-4">
+        <div class="card-header bg-white fw-bold">Résultat en direct</div>
+        <div class="card-body">
+            <div class="row text-center" id="result-summary">
+                <div class="col-4"><h6 class="text-muted">Coût unitaire</h6><h4 id="r-cost">—</h4></div>
+                <div class="col-4"><h6 class="text-muted">Profit unitaire</h6><h4 id="r-profit">—</h4></div>
+                <div class="col-4"><h6 class="text-muted">Marge nette</h6><h4 id="r-margin">—</h4></div>
+            </div>
+            <hr>
+            <div class="row text-center" id="result-totals">
+                <div class="col-3"><small class="text-muted">Investissement</small><div id="r-investment">—</div></div>
+                <div class="col-3"><small class="text-muted">Revenu</small><div id="r-revenue">—</div></div>
+                <div class="col-3"><small class="text-muted">Profit total</small><div id="r-total-profit">—</div></div>
+                <div class="col-3"><small class="text-muted">Seuil de rentabilité</small><div id="r-breakeven">—</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <a href="/" class="btn btn-outline-secondary">Annuler</a>
+        <button type="submit" class="btn btn-success btn-lg">Enregistrer la simulation</button>
+    </div>
+</form>
+
+<div id="template-options" hidden>
+    {% for d in defaults %}
+    <option data-label="{{ d.label }}" data-type="{{ d.cost_type }}" data-value="{{ d.value }}" data-nature="{{ d.nature }}"></option>
+    {% endfor %}
+</div>
+
+<script>
+const currency = "{{ product.currency }}";
+
+function collectCosts() {
+    return Array.from(document.querySelectorAll(".cost-row")).map((row, i) => ({
+        label: row.querySelector(".cost-label").value || "Champ " + (i + 1),
+        cost_type: row.querySelector(".cost-type").value,
+        value: parseFloat(row.querySelector(".cost-value").value) || 0,
+        nature: row.querySelector(".cost-nature").value,
+        is_custom: row.dataset.custom === "true"
+    }));
+}
+
+function addCostLine() {
+    const tbody = document.getElementById("costs-body");
+    const tr = document.createElement("tr");
+    tr.className = "cost-row";
+    tr.dataset.custom = "true";
+    tr.innerHTML = `
+        <td><input class="form-control form-control-sm cost-label" placeholder="ex: Frais de douane, Comptable..."></td>
+        <td><select class="form-select form-select-sm cost-type">
+            <option value="fixed">Fixé (montant)</option>
+            <option value="percent">% du prix</option>
+        </select></td>
+        <td><input class="form-control form-control-sm cost-value" type="number" step="0.01" value="0"></td>
+        <td><select class="form-select form-select-sm cost-nature">
+            <option value="variable">Par unité</option>
+            <option value="fixed">Global fixe</option>
+        </select></td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger remove-cost">&times;</button></td>`;
+    tbody.appendChild(tr);
+}
+
+function addTemplateLine() {
+    const opts = Array.from(document.querySelectorAll("#template-options option"));
+    if (!opts.length) return;
+    const d = opts[Math.floor(Math.random() * opts.length)];
+    const tbody = document.getElementById("costs-body");
+    const tr = document.createElement("tr");
+    tr.className = "cost-row";
+    tr.innerHTML = `
+        <td><input class="form-control form-control-sm cost-label" value="${d.dataset.label}"></td>
+        <td><select class="form-select form-select-sm cost-type">
+            <option value="fixed" ${d.dataset.type === 'percent' ? '' : 'selected'}>Fixé (montant)</option>
+            <option value="percent" ${d.dataset.type === 'percent' ? 'selected' : ''}>% du prix</option>
+        </select></td>
+        <td><input class="form-control form-control-sm cost-value" type="number" step="0.01" value="${d.dataset.value}"></td>
+        <td><select class="form-select form-select-sm cost-nature">
+            <option value="variable" ${d.dataset.nature === 'fixed' ? '' : 'selected'}>Par unité</option>
+            <option value="fixed" ${d.dataset.nature === 'fixed' ? 'selected' : ''}>Global fixe</option>
+        </select></td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger remove-cost">&times;</button></td>`;
+    tbody.appendChild(tr);
+}
+
+document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("remove-cost")) {
+        e.target.closest("tr").remove();
+        recompute();
+    }
+});
+
+function recompute() {
+    const price = parseFloat(document.getElementById("selling-price").value) || 0;
+    const qty = parseFloat(document.getElementById("quantity").value) || 1;
+    const costs = collectCosts();
+
+    let varUnit = 0, percentCost = 0, fixedGlobal = 0;
+    for (const c of costs) {
+        if (c.cost_type === "percent") percentCost += price * c.value / 100;
+        else if (c.nature === "fixed") fixedGlobal += c.value;
+        else varUnit += c.value;
+    }
+    const fixedPerUnit = fixedGlobal / qty;
+    const unitCost = varUnit + percentCost + fixedPerUnit;
+    const revenue = price * qty;
+    const totalCost = unitCost * qty;
+    const profit = revenue - totalCost;
+    const margin = revenue > 0 ? profit / revenue * 100 : 0;
+    const roi = totalCost > 0 ? profit / totalCost * 100 : 0;
+    const unitCostNoPercent = varUnit + fixedPerUnit;
+    const breakeven = percentCost > 0 && price > 0 ? unitCostNoPercent / (1 - percentCost / price) : unitCostNoPercent;
+
+    document.getElementById("r-cost").textContent = unitCost.toFixed(2) + " " + currency;
+    document.getElementById("r-profit").textContent = (profit / qty).toFixed(2) + " " + currency;
+    const m = document.getElementById("r-margin");
+    m.textContent = margin.toFixed(1) + "%";
+    m.className = margin > 20 ? "text-success" : margin >= 0 ? "text-warning" : "text-danger";
+    document.getElementById("r-investment").textContent = totalCost.toFixed(2) + " " + currency;
+    document.getElementById("r-revenue").textContent = revenue.toFixed(2) + " " + currency;
+    const tp = document.getElementById("r-total-profit");
+    tp.textContent = profit.toFixed(2) + " " + currency;
+    tp.className = profit >= 0 ? "text-success fw-bold" : "text-danger fw-bold";
+    document.getElementById("r-breakeven").textContent = breakeven.toFixed(2) + " " + currency;
+}
+
+["selling-price", "quantity"].forEach(id => {
+    document.getElementById(id).addEventListener("input", recompute);
+});
+document.addEventListener("input", (e) => {
+    if (e.target.closest(".cost-row")) recompute();
+});
+recompute();
+
+document.getElementById("sim-form").addEventListener("submit", (e) => {
+    document.getElementById("costs-json").value = JSON.stringify(collectCosts());
+});
+</script>
+{% endblock %}

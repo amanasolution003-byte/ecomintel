@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ simulation.name }} — eComIntel{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="mb-1">{{ simulation.name }}</h1>
+        <p class="text-muted mb-0">
+            <a href="/">{{ simulation.product.name }}</a>
+            <span class="badge bg-secondary">{{ simulation.product.platform }}</span>
+            · {{ simulation.quantity }} unité(s) @ {{ "%.2f"|format(simulation.selling_price) }} {{ simulation.currency }}
+        </p>
+    </div>
+    <div>
+        <a href="/simulations/new?product_id={{ simulation.product_id }}" class="btn btn-sm btn-outline-primary">Nouvelle simulation</a>
+        <form action="/simulations/{{ simulation.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Supprimer cette simulation ?')">
+            <button class="btn btn-sm btn-outline-danger">Supprimer</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white fw-bold">Verdict</div>
+            <div class="card-body text-center">
+                <span class="status-badge status-{{ simulation.status }} fs-5 mb-3 d-inline-block">
+                    {% if simulation.status == 'healthy' %}✅ Sain{% elif simulation.status == 'warning' %}⚠️ À surveiller{% elif simulation.status == 'danger' %}🔴 Risqué{% else %}💀 Perte{% endif %}
+                </span>
+                <h3 class="{% if simulation.total_profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    {{ "%.2f"|format(simulation.total_profit) }} {{ simulation.currency }}
+                </h3>
+                <p class="text-muted mb-0">profit total estimé sur {{ simulation.quantity }} unité(s)</p>
+                <hr>
+                <div class="text-start">
+                    <div class="d-flex justify-content-between"><span class="text-muted">ROI</span><strong>{{ simulation.roi_pct }}%</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Seuil de rentabilité</span><strong>{{ "%.2f"|format(simulation.breakeven_price) }} {{ simulation.currency }}</strong></div>
+                    <div class="d-flex justify-content-between"><span class="text-muted">Marge nette</span><strong>{{ simulation.net_margin_pct }}%</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card stat-card">
+            <div class="card-header bg-white fw-bold">Détail des coûts</div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Charge</th>
+                            <th class="text-end">Type</th>
+                            <th class="text-end">Valeur</th>
+                            <th class="text-end">Impact/unité</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in simulation.costs %}
+                        <tr>
+                            <td>{{ c.label }}{% if c.is_custom %}<span class="badge bg-warning text-dark ms-1">perso</span>{% endif %}</td>
+                            <td class="text-end">
+                                {% if c.cost_type == 'percent' %}<span class="badge bg-info">% prix</span>{% elif c.nature == 'fixed' %}<span class="badge bg-secondary">global fixe</span>{% else %}<span class="badge bg-light text-dark">montant</span>{% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if c.cost_type == 'percent' %}{{ c.value }}%{% else %}{{ "%.2f"|format(c.value) }} {{ simulation.currency }}{% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if c.cost_type == 'percent' %}
+                                    {{ "%.2f"|format(simulation.selling_price * c.value / 100) }}
+                                {% elif c.nature == 'fixed' %}
+                                    {{ "%.2f"|format(c.value / simulation.quantity) }}
+                                {% else %}
+                                    {{ "%.2f"|format(c.value) }}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="2"><strong>Coût total par unité</strong></td>
+                            <td></td>
+                            <td class="text-end"><strong>{{ "%.2f"|format(simulation.total_cost_per_unit) }} {{ simulation.currency }}</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mt-1">
+    <div class="col-md-3">
+        <div class="card stat-card"><div class="card-body text-center">
+            <h6 class="text-muted">Coût / unité</h6><h4>{{ "%.2f"|format(simulation.total_cost_per_unit) }}</h4>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card"><div class="card-body text-center">
+            <h6 class="text-muted">Profit / unité</h6><h4 class="{% if simulation.net_profit_per_unit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ "%.2f"|format(simulation.net_profit_per_unit) }}</h4>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card"><div class="card-body text-center">
+            <h6 class="text-muted">Investissement total</h6><h4>{{ "%.2f"|format(simulation.total_investment) }}</h4>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card"><div class="card-body text-center">
+            <h6 class="text-muted">Revenu total</h6><h4>{{ "%.2f"|format(simulation.total_revenue) }}</h4>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

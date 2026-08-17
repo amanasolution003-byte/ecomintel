@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifier' if product else 'Nouveau' }} produit — eComIntel{% endblock %}
+{% block content %}
+<h1 class="mb-4">{{ 'Modifier le produit' if product else 'Nouveau produit' }}</h1>
+
+<form method="post" action="{{ '/products/%d'|format(product.id) if product else '/products' }}" class="card stat-card">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Nom du produit *</label>
+                <input type="text" name="name" class="form-control" required value="{{ product.name if product else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">SKU</label>
+                <input type="text" name="sku" class="form-control" value="{{ product.sku if product else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Devise</label>
+                <select name="currency" class="form-select">
+                    {% for c in ['USD','EUR','GBP','CAD','AUD'] %}
+                    <option value="{{ c }}" {% if product and product.currency == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Plateforme</label>
+                <select name="platform" class="form-select" id="platform-select">
+                    {% for p in platforms %}
+                    <option value="{{ p }}" {% if product and product.platform == p %}selected{% endif %}>{{ p }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Catégorie</label>
+                <input type="text" name="category" class="form-control" placeholder="ex: Cuisine, Électronique..." value="{{ product.category if product else '' }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label">Lien source (produit/fournisseur)</label>
+                <input type="text" name="source_url" class="form-control" value="{{ product.source_url if product else '' }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label">Notes</label>
+                <textarea name="notes" class="form-control" rows="2">{{ product.notes if product else '' }}</textarea>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer bg-white d-flex justify-content-between">
+        <a href="/" class="btn btn-outline-secondary">Annuler</a>
+        <button type="submit" class="btn btn-primary">
+            {{ 'Enregistrer' if product else 'Créer le produit et continuer vers la simulation' }}
+        </button>
+    </div>
+</form>
+{% endblock %}

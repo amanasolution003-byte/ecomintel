@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord — eComIntel{% endblock %}
+{% block content %}
+<h1 class="mb-4">Tableau de bord</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Investissement total</h6>
+                <h4>{{ "%.2f"|format(total_investment) }} {{ simulations[0].currency if simulations else 'USD' }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Revenu total prévu</h6>
+                <h4>{{ "%.2f"|format(total_revenue) }} {{ simulations[0].currency if simulations else 'USD' }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Profit total prévu</h6>
+                <h4 class="{% if total_profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ "%.2f"|format(total_profit) }} {{ simulations[0].currency if simulations else 'USD' }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Marge nette moyenne</h6>
+                <h4>{{ "%.1f"|format(avg_margin) }}%</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card stat-card">
+            <div class="card-header bg-white fw-bold">Produits &amp; simulations</div>
+            <div class="card-body">
+                {% if products %}
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th>Plateforme</th>
+                            <th>Best marge</th>
+                            <th>Best profit</th>
+                            <th>Simulations</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ps in product_stats %}
+                        <tr>
+                            <td>
+                                <a href="/simulations/new?product_id={{ ps.product.id }}"><strong>{{ ps.product.name }}</strong></a>
+                                {% if ps.product.sku %}<br><small class="text-muted">{{ ps.product.sku }}</small>{% endif %}
+                            </td>
+                            <td><span class="badge bg-secondary">{{ ps.product.platform }}</span></td>
+                            <td>
+                                <span class="status-badge status-{% if ps.best_margin > 20 %}healthy{% elif ps.best_margin > 5 %}warning{% elif ps.best_margin >= 0 %}danger{% else %}loss{% endif %}">{{ ps.best_margin }}%</span>
+                            </td>
+                            <td>{{ "%.2f"|format(ps.best_profit) }}</td>
+                            <td>{{ ps.sim_count }}</td>
+                            <td class="text-end">
+                                <a href="/products/{{ ps.product.id }}/edit" class="btn btn-sm btn-outline-secondary">Modifier</a>
+                                <form action="/products/{{ ps.product.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Supprimer ce produit et ses simulations ?')">
+                                    <button class="btn btn-sm btn-outline-danger">Suppr.</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted mb-0">Aucun produit. <a href="/products/new">Ajoutez votre premier produit</a> pour commencer une simulation.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card stat-card">
+            <div class="card-header bg-white fw-bold">Dernières simulations</div>
+            <div class="card-body p-0">
+                {% if simulations %}
+                <ul class="list-group list-group-flush">
+                    {% for s in simulations|sort(attribute='created_at', reverse=true) %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <a href="/simulations/{{ s.id }}"><strong>{{ s.name }}</strong></a>
+                            <br><small class="text-muted">{{ s.product.name }} · {{ s.quantity }} unité(s) @ {{ "%.2f"|format(s.selling_price) }}</small>
+                        </div>
+                        <span class="status-badge status-{{ s.status }}">{{ s.net_margin_pct }}%</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0">Aucune simulation pour l'instant.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
