@@ -18,6 +18,14 @@
                             <input type="text" name="keyword" class="form-control" required placeholder="ex: 挂脖风扇 (neck fan)">
                         </div>
                         <div class="col-md-4">
+                            <label class="form-label">Plateforme source</label>
+                            <select name="source" class="form-select">
+                                {% for src in sources %}
+                                <option value="{{ src.id }}" {% if src.id == '1688' %}selected{% endif %}>{{ src.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
                             <label class="form-label">Plateforme cible</label>
                             <select name="platform" class="form-select">
                                 {% for p in ['amazon','shopify','etsy','tiktok','ebay','walmart'] %}
@@ -47,12 +55,18 @@
                         </small>
                     </div>
                     <div class="alert alert-info mt-3 mb-0 py-2 small">
-                        🔒 Si 1688 bloque avec un <strong>captcha</strong>, cliquez sur
-                        <strong>Débloquer 1688</strong> ci-dessous, passez le captcha dans la fenêtre, puis relancez.
+                        🔒 Si la plateforme bloque avec un <strong>captcha</strong>, cliquez sur
+                        <strong>Débloquer</strong> ci-dessous, passez le captcha / login dans la fenêtre, puis relancez.
                     </div>
-                    <div class="mt-2">
-                        <form action="/sourcing/auth" method="post" class="d-inline" onsubmit="return confirm('Une fenêtre navigateur va s\\\'ouvrir pendant 60 s pour passer le captcha. C\\\'est normal.')">
-                            <button class="btn btn-sm btn-outline-info">🔓 Débloquer 1688 (anti-bot)</button>
+                    <div class="mt-2 d-flex align-items-center gap-2">
+                        <select name="auth_source" form="auth-form" class="form-select form-select-sm" style="width:auto;">
+                            {% for src in sources %}
+                            <option value="{{ src.id }}">{{ src.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <form action="/sourcing/auth" method="post" id="auth-form" class="d-inline"
+                              onsubmit="return confirm('Une fenêtre navigateur va s\\\'ouvrir pendant 60 s pour passer le captcha / login. C\\\'est normal.')">
+                            <button class="btn btn-sm btn-outline-info">🔓 Débloquer (anti-bot)</button>
                         </form>
                     </div>
                 </form>
@@ -60,15 +74,23 @@
         </div>
 
         <div class="card stat-card mt-4">
-            <div class="card-header bg-white fw-bold">Importer un lien 1688</div>
+            <div class="card-header bg-white fw-bold">Importer un lien de produit</div>
             <div class="card-body">
                 <form method="post" action="/sourcing/import_url">
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label">URL du produit 1688</label>
-                            <input type="text" name="url" class="form-control" required placeholder="https://detail.1688.com/offer/...html">
+                            <label class="form-label">URL du produit</label>
+                            <input type="text" name="url" class="form-control" required placeholder="https://www.alibaba.com/product-detail/...">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-2">
+                            <label class="form-label">Source</label>
+                            <select name="source" class="form-select">
+                                {% for src in sources %}
+                                <option value="{{ src.id }}">{{ src.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
                             <label class="form-label">Plateforme cible</label>
                             <select name="platform" class="form-select">
                                 {% for p in ['amazon','shopify','etsy','tiktok','ebay','walmart'] %}

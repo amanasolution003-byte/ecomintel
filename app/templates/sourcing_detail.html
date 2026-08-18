@@ -118,6 +118,10 @@
                     <form action="/sourcing/{{ idea.id }}/reviews" method="post" class="d-inline">
                         <button class="btn btn-sm btn-outline-secondary">Avis clients</button>
                     </form>
+                    <form action="/sourcing/{{ idea.id }}/chat" method="post" class="d-inline"
+                          onsubmit="return confirm('Ouvrir la discussion avec le fournisseur dans le navigateur ? (le chat s\\\'ouvre à côté)')">
+                        <button class="btn btn-sm btn-success">💬 Discuter avec le fournisseur</button>
+                    </form>
                 </div>
             </div>
             <div class="card-body">

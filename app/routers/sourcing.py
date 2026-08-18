@@ -9,7 +9,7 @@ from datetime import datetime
 
 from ..database import get_db, BASE_DIR
 from ..models import Product, ProductIdea, PLATFORMS
-from ..services import scraper1688
+from ..services import scraper1688, multiscraper
 from ..services.sourcing import (
     compute_winning_score, to_usd, parse_tiers, serialize_tiers, estimate_selling_price,
     FX_RATES,
@@ -31,20 +31,37 @@ def sourcing_home(request: Request, db: Session = Depends(get_db)):
         batches.setdefault(i.batch_id, []).append(i)
     return templates.TemplateResponse(
         "sourcing.html",
-        {"request": request, "batches": batches, "platforms": PLATFORMS, "ideas": ideas},
+        {
+            "request": request,
+            "batches": batches,
+            "platforms": PLATFORMS,
+            "ideas": ideas,
+            "sources": [
+                {"id": "1688", "name": "1688 (国内)"},
+                {"id": "alibaba", "name": "Alibaba"},
+                {"id": "made_in_china", "name": "Made-in-China"},
+                {"id": "dhgate", "name": "DHgate"},
+            ],
+        },
     )
 
 
 @router.post("/sourcing/auth")
-def sourcing_auth(db: Session = Depends(get_db)):
-    """Ouvre le navigateur pour passer le captcha / login 1688 (60s)."""
-    scraper1688.update_auth_cookie()
+def sourcing_auth(source: str = Form("1688"), db: Session = Depends(get_db)):
+    """Ouvre le navigateur pour passer le captcha / login de la source (60s)."""
+    try:
+        page = scraper1688.browser()
+        page.get(multiscraper.auth_url(source))
+    except Exception as e:
+        raise HTTPException(503, f"Impossible d'ouvrir le navigateur : {e}")
+    time.sleep(60)
     return RedirectResponse(url="/sourcing", status_code=303)
 
 
 @router.post("/sourcing/search")
 def sourcing_search(
     keyword: str = Form(...),
+    source: str = Form("1688"),
     platform: str = Form("amazon"),
     location_filter: str = Form(""),
     only_factory: bool = Form(False),
@@ -52,12 +69,13 @@ def sourcing_search(
     db: Session = Depends(get_db),
 ):
     try:
-        result = scraper1688.search_products(
+        result = multiscraper.search(
+            source=source,
             keyword=keyword,
             page_num=1,
+            max_results=max_results,
             location_filter=location_filter,
             only_factory=only_factory,
-            max_results=max_results,
         )
     except RuntimeError as e:
         raise HTTPException(503, f"Scraping ne peut pas lancer le navigateur sur cet environnement : {e}")
@@ -66,24 +84,25 @@ def sourcing_search(
 
     if "error" in result:
         if result["error"] == "AUTH_REQUIRED":
-            raise HTTPException(502, "1688 demande une vérification (captcha / login). Ouvrez le navigateur pour passer la sécurité, puis réessayez.")
+            raise HTTPException(502, "La plateforme demande une vérification (captcha / login). Ouvrez le navigateur sur votre PC pour passer la sécurité, puis réessayez.")
         raise HTTPException(502, result["error"])
 
+    currency = multiscraper.get_source_info(source)["currency"]
     batch_id = uuid.uuid4().hex[:12]
     for item in result.get("items", []):
         db.add(ProductIdea(
             batch_id=batch_id,
-            source="1688",
+            source=source,
             title=item.get("title") or "Sans titre",
             source_url=item.get("url"),
             keyword=keyword,
             image_url=item.get("image_url"),
             source_price=item.get("source_price"),
-            currency="CNY",
+            currency=currency,
             supplier_name=item.get("company"),
             is_factory=item.get("is_factory", False),
             platform_target=platform,
-            selling_price=estimate_selling_price(item.get("source_price"), "CNY", platform),
+            selling_price=estimate_selling_price(item.get("source_price"), currency, platform),
             status="new",
         ))
     db.commit()
@@ -139,32 +158,34 @@ def export_all_ideas_xlsx(db: Session = Depends(get_db)):
 @router.post("/sourcing/import_url")
 def sourcing_import_url(
     url: str = Form(...),
+    source: str = Form("1688"),
     platform: str = Form("amazon"),
     db: Session = Depends(get_db),
 ):
     try:
-        detail = scraper1688.get_detail(url)
+        detail = multiscraper.get_detail(source, url)
     except Exception as e:
         raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
     if "error" in detail:
         if detail["error"] == "AUTH_REQUIRED":
-            raise HTTPException(502, "1688 demande une vérification (captcha / login).")
+            raise HTTPException(502, "La plateforme demande une vérification (captcha / login).")
         raise HTTPException(502, detail["error"])
 
+    currency = multiscraper.get_source_info(source)["currency"]
     tiers = detail.get("tiers", [])
     min_price = tiers[0]["price"] if tiers else None
 
     idea = ProductIdea(
         batch_id=uuid.uuid4().hex[:12],
-        source="1688",
+        source=source,
         title=detail.get("title") or "Produit importé",
         source_url=url,
         source_price=min_price,
         moq=tiers[0]["qty"] if tiers else None,
-        currency="CNY",
+        currency=currency,
         price_tiers=serialize_tiers(tiers),
         platform_target=platform,
-        selling_price=estimate_selling_price(min_price, "CNY", platform),
+        selling_price=estimate_selling_price(min_price, currency, platform),
         status="new",
     )
     idea.data = json.dumps({
@@ -175,6 +196,24 @@ def sourcing_import_url(
     db.commit()
     db.refresh(idea)
     return RedirectResponse(url=f"/sourcing/{idea.id}", status_code=303)
+
+
+@router.post("/sourcing/{idea_id}/chat")
+def sourcing_chat(idea_id: int, db: Session = Depends(get_db)):
+    """Ouvre le chat avec le fournisseur dans le navigateur local (PC uniquement)."""
+    idea = db.get(ProductIdea, idea_id)
+    if not idea:
+        raise HTTPException(404, "Piste introuvable")
+
+    try:
+        page = multiscraper.open_chat(idea.source, idea.source_url)
+    except Exception as e:
+        raise HTTPException(503, f"Impossible d'ouvrir le chat (navigateur indisponible ?) : {e}")
+
+    return HTMLResponse(
+        f'<html><body><p>Chat ouvert. <a href="/sourcing/{idea_id}">Retour à la piste</a></p>'
+        f'<script>window.location.href="/sourcing/{idea_id}";</script></body></html>'
+    )
 
 
 @router.get("/sourcing/{idea_id}", response_class=HTMLResponse)

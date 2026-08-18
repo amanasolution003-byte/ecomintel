@@ -64,6 +64,10 @@ def is_security_blocked(page) -> bool:
         title = page.title
         if "验证码" in title or "安全验证" in title:
             return True
+        # Captcha anglais (Alibaba / Made-in-China / DHgate / Amazon)
+        title_low = (title or "").lower()
+        if "captcha" in title_low or "security check" in title_low or "verify you" in title_low:
+            return True
         if page.ele('x://*[contains(text(), "滑块") or contains(text(), "验证码") or contains(text(), "安全验证")]', timeout=2):
             return True
     except Exception:
