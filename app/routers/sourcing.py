@@ -60,6 +60,8 @@ def sourcing_search(
             max_results=max_results,
         )
     except RuntimeError as e:
+        raise HTTPException(503, f"Scraping ne peut pas lancer le navigateur sur cet environnement : {e}")
+    except Exception as e:
         raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
 
     if "error" in result:
@@ -140,7 +142,10 @@ def sourcing_import_url(
     platform: str = Form("amazon"),
     db: Session = Depends(get_db),
 ):
-    detail = scraper1688.get_detail(url)
+    try:
+        detail = scraper1688.get_detail(url)
+    except Exception as e:
+        raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
     if "error" in detail:
         if detail["error"] == "AUTH_REQUIRED":
             raise HTTPException(502, "1688 demande une vérification (captcha / login).")
@@ -264,7 +269,10 @@ def sourcing_refresh(idea_id: int, db: Session = Depends(get_db)):
     if not idea.source_url:
         raise HTTPException(400, "Aucun URL source")
 
-    detail = scraper1688.get_detail(idea.source_url)
+    try:
+        detail = scraper1688.get_detail(idea.source_url)
+    except Exception as e:
+        raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
     if "error" not in detail:
         tiers = detail.get("tiers", [])
         if detail.get("title"):
@@ -278,7 +286,10 @@ def sourcing_refresh(idea_id: int, db: Session = Depends(get_db)):
         data["attrs"] = detail.get("attrs", data.get("attrs", {}))
         idea.data = json.dumps(data, ensure_ascii=False)
 
-    supplier = scraper1688.get_supplier(idea.source_url)
+    try:
+        supplier = scraper1688.get_supplier(idea.source_url)
+    except Exception as e:
+        raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
     if "error" not in supplier:
         if supplier.get("company"):
             idea.supplier_name = supplier["company"]
@@ -296,7 +307,10 @@ def sourcing_reviews(idea_id: int, db: Session = Depends(get_db)):
     if not idea:
         raise HTTPException(404, "Piste introuvable")
 
-    reviews = scraper1688.get_reviews(idea.source_url, max_count=15) if idea.source_url else {"error": "Pas d'URL"}
+    try:
+        reviews = scraper1688.get_reviews(idea.source_url, max_count=15) if idea.source_url else {"error": "Pas d'URL"}
+    except Exception as e:
+        raise HTTPException(503, f"Scraping indisponible sur cet environnement : {e}")
     data = _parse_data(idea)
     data["reviews"] = reviews.get("reviews", []) if "error" not in reviews else []
     idea.data = json.dumps(data, ensure_ascii=False)
