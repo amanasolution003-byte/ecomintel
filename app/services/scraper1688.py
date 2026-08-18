@@ -24,9 +24,35 @@ FACTORY_KEYWORDS = ["厂", "工厂", "加工", "源头", "牛头", "生产"]
 CORE_ATTR_KEYS = ["材质", "规格", "产地", "适用", "重量", "尺寸", "颜色", "品牌"]
 SECURITY_ERR = {"error": "AUTH_REQUIRED"}
 USER_DATA_DIRNAME = "drission_user_data"
+USER_DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "..", USER_DATA_DIRNAME)
 
 # En mode web/hébergé, on force le navigateur en headless (WSGI) sauf si défini autrement
 HEADLESS = os.environ.get("ECOMINTEL_URL", "").strip() != "" or os.environ.get("ECOMINTEL_HEADLESS", "").strip() != ""
+
+
+def _kill_zombie_browsers() -> None:
+    """Tue les processus Chrome zombies liés au profil du projet (port 9222 bloqué)."""
+    if os.name != "nt":
+        return
+    try:
+        import subprocess
+
+        target = USER_DATA_PATH.lower()
+        ps = subprocess.run(
+            ["wmic", "process", "where", "name='chrome.exe'", "get", "ProcessId,CommandLine", "/format:csv"],
+            capture_output=True, text=True, timeout=15,
+        )
+        for line in ps.stdout.splitlines():
+            if target not in line.lower():
+                continue
+            parts = [p.strip() for p in line.split(",") if p.strip().isdigit()]
+            for pid in parts:
+                try:
+                    subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True, timeout=10)
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
 
 def browser() -> ChromiumPage:
@@ -44,13 +70,16 @@ def browser() -> ChromiumPage:
             "DrissionPage n'est pas installé. Installez-le avec : pip install DrissionPage"
         )
 
+    _kill_zombie_browsers()
     co = ChromiumOptions()
-    user_data_path = os.path.join(os.path.dirname(__file__), "..", "..", USER_DATA_DIRNAME)
-    os.makedirs(user_data_path, exist_ok=True)
-    co.set_user_data_path(user_data_path)
+    os.makedirs(USER_DATA_PATH, exist_ok=True)
+    co.set_user_data_path(USER_DATA_PATH)
     co.headless(HEADLESS)
+    co.auto_port()
     co.set_argument("--disable-blink-features=AutomationControlled")
     co.set_argument("--disable-infobars")
+    co.set_argument("--no-first-run")
+    co.set_argument("--no-default-browser-check")
     co.set_pref("profile.managed_default_content_settings.images", 2)
     _browser = ChromiumPage(co)
     return _browser
