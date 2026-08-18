@@ -9,5 +9,7 @@ venv/
 *.log.err
 server*.log
 cloudflared*.log*
+logs/
 drission_user_data/
 node_modules/
+*.bat
