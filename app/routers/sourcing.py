@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 import json
 import os
 import uuid
+import urllib.parse
 from datetime import datetime
 
 from ..database import get_db, BASE_DIR
@@ -29,6 +30,7 @@ def sourcing_home(request: Request, db: Session = Depends(get_db)):
     batches = {}
     for i in ideas:
         batches.setdefault(i.batch_id, []).append(i)
+    msg = request.query_params.get("msg")
     return templates.TemplateResponse(
         "sourcing.html",
         {
@@ -36,6 +38,7 @@ def sourcing_home(request: Request, db: Session = Depends(get_db)):
             "batches": batches,
             "platforms": PLATFORMS,
             "ideas": ideas,
+            "msg": msg,
             "sources": [
                 {"id": "1688", "name": "1688 (国内)"},
                 {"id": "alibaba", "name": "Alibaba"},
@@ -88,8 +91,15 @@ def sourcing_search(
         raise HTTPException(502, result["error"])
 
     currency = multiscraper.get_source_info(source)["currency"]
+    items = result.get("items", [])
+    if not items:
+        return RedirectResponse(
+            url=f"/sourcing?msg=0&src={source}&kw={urllib.parse.quote(keyword)}",
+            status_code=303,
+        )
+
     batch_id = uuid.uuid4().hex[:12]
-    for item in result.get("items", []):
+    for item in items:
         db.add(ProductIdea(
             batch_id=batch_id,
             source=source,

@@ -6,6 +6,13 @@
     <a href="/sourcing/export/all" class="btn btn-outline-success btn-sm">⬇ Exporter les pistes (Excel)</a>
 </h1>
 
+{% if msg == '0' %}
+<div class="alert alert-warning">
+    Aucun produit trouvé pour cette recherche. Vérifiez l'orthographe du mot-clé, ou passez le captcha/login via
+    « Débloquer (anti-bot) » puis réessayez.
+</div>
+{% endif %}
+
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card stat-card">
